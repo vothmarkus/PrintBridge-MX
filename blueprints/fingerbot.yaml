@@ -1,0 +1,46 @@
+blueprint:
+  name: PrintBridge MX · Drucker bei Auftrag einschalten
+  description: >-
+    Ein Impuls pro Einschaltanforderung, wenn USB getrennt ist.
+    Für Fingerbots, die bei jedem Wechsel einmal drücken. Nur verwenden,
+    wenn ein kurzer Druck einen laufenden Drucker nicht ausschalten kann.
+  domain: automation
+  input:
+    request:
+      name: Einschaltanforderung der PrintBridge
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    connected:
+      name: USB verbunden derselben PrintBridge
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    fingerbot:
+      name: Fingerbot am Einschalter
+      selector:
+        entity:
+          filter:
+            - domain: switch
+mode: single
+max_exceeded: silent
+variables:
+  finger: !input fingerbot
+triggers:
+  - trigger: state
+    entity_id: !input request
+    to: "on"
+    for: "00:00:02"
+conditions:
+  - condition: state
+    entity_id: !input connected
+    state: "off"
+  - condition: template
+    value_template: "{{ states(finger) in ['on', 'off'] }}"
+actions:
+  - action: switch.toggle
+    target:
+      entity_id: !input fingerbot
+  - delay: "00:02:00"

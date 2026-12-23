@@ -1,0 +1,159 @@
+substitutions:
+  cups_host: "192.168.1.5"
+  led_pin: GPIO48
+esphome:
+  name: printbridge-mx-usb
+  friendly_name: PrintBridge MX USB
+  min_version: 2026.12.0
+  compile_process_limit: 2
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_LWIP_SO_LINGER: y
+psram:
+  mode: octal
+  speed: 80MHz
+logger:
+  hardware_uart: UART0
+  level: INFO
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none
+  reboot_timeout: 15min
+api:
+  encryption:
+    key: !secret printbridge_api_key
+  reboot_timeout: 0s
+ota:
+  - platform: esphome
+    encryption:
+usb_host:
+  max_transfer_requests: 8
+  max_packet_size: 1024
+button:
+  - platform: restart
+    name: Neustart
+sensor:
+  - platform: wifi_signal
+    name: WLAN Signal
+  - platform: uptime
+    name: Laufzeit
+  - platform: template
+    name: USB Übertragungen
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(bridge).ok;
+  - platform: template
+    name: Übertragungsfehler
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(bridge).errors;
+  - platform: template
+    name: Letzte Datenmenge
+    unit_of_measurement: B
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return id(bridge).bytes_last;
+  - platform: template
+    name: Letzte Dauer
+    unit_of_measurement: s
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: return id(bridge).duration / 1000.0f;
+  - platform: template
+    name: Abgewiesene Verbindungen
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return id(bridge).denied;
+binary_sensor:
+  - platform: template
+    name: Einschaltanforderung
+    icon: mdi:printer-alert
+    lambda: return id(bridge).wake_requested();
+  - platform: template
+    name: USB verbunden
+    device_class: connectivity
+    lambda: return id(bridge).attached;
+  - platform: template
+    name: Übertragung aktiv
+    lambda: return id(bridge).printing();
+  - platform: template
+    name: Papier leer
+    device_class: problem
+    lambda: |-
+      if (id(bridge).status() < 0) return {};
+      return (id(bridge).status() & 32) != 0;
+text_sensor:
+  - platform: template
+    name: Druckerstatus
+    update_interval: 2s
+    lambda: return std::string(id(bridge).state_text());
+  - platform: template
+    name: Letzte Übertragung
+    update_interval: 3s
+    lambda: return std::string(id(bridge).result);
+  - platform: wifi_info
+    ip_address:
+      name: IP Adresse
+improv_serial:
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [printbridge_mx]
+printbridge_mx:
+  id: bridge
+  allowed_ip: ${cups_host}
+  vid: 0x04e8
+  pid: 0x331e
+
+number:
+  - platform: template
+    name: Status-LED Helligkeit
+    id: led_level
+    icon: mdi:brightness-6
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 1
+    initial_value: 8
+    unit_of_measurement: "%"
+    mode: slider
+    optimistic: true
+    restore_value: true
+light:
+  - platform: esp32_rmt_led_strip
+    id: pixel
+    internal: true
+    pin: ${led_pin}
+    num_leds: 1
+    chipset: WS2812
+    channel_colors: GRB
+    default_transition_length: 0s
+    gamma_correct: 1.0
+    restore_mode: ALWAYS_OFF
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          const int level = (int) id(led_level).state;
+          const auto &p = *id(bridge);
+          const int status = p.status();
+          int color = 0x401000;
+          if (!p.attached) color = p.wake_requested() ? 0xFF6000 : 0x400080;
+          else if (p.fault() || (status >= 0 && ((status & 32) || !(status & 8)))) color = 0xFF0000;
+          else if (p.printing()) color = 0x0080FF;
+          else if (status >= 0 && (status & 16)) color = 0x00FF00;
+          static int last = -1;
+          int key = color | (level << 24);
+          if (last == key) return;
+          last = key;
+          if (!level) { id(pixel).turn_off().perform(); return; }
+          auto call = id(pixel).turn_on();
+          call.set_brightness(level / 100.0f);
+          call.set_rgb((color >> 16) / 255.0f, ((color >> 8) & 255) / 255.0f, (color & 255) / 255.0f);
+          call.perform();

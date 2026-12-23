@@ -1,2 +1,29 @@
-# PrintBridge-MX
-CUPS/SpliX für Home Assistant und ESPHome USB-Printbridge für Samsung M262x/282x
+![PrintBridge MX](printbridge_mx/logo.png)
+
+# PrintBridge MX
+
+Ein USB-Laserdrucker als Netzwerkdrucker für Windows, Android und iOS. Getestetes Gerät ist ein Samsung M262x/282x (USB 04e8:331e) mit einem ESP32-S3. Der Rechner oder das Handy übergibt den Auftrag per IPP an CUPS. Auf dem Home-Assistant-Host erzeugt SpliX die Druckdaten. Der ESP überträgt sie über USB und meldet den Druckerstatus.
+
+| Teil | Aufgabe |
+| --- | --- |
+| [Home-Assistant-App](printbridge_mx/DOCS.md) | CUPS, SpliX, IPP, optionale Erkennung über mDNS, Testseite und Warteschlange |
+| [ESPHome](esphome/README.md) | USB-Host, TCP 9100, Papierstatus, Übertragungszähler und dimmbare RGB-LED |
+| [Fingerbot-Blueprint](blueprints/fingerbot.yaml) | Optionaler Tastendruck bei einem wartenden Auftrag und getrennter USB-Verbindung |
+
+## Installation
+
+1. ESP32-S3 mit USB-Host vorbereiten. Feste DHCP-Zuordnungen für ESP und HA einrichten. Die IP des HA-Hosts in der ESPHome-Konfiguration eintragen.
+2. [Repository in Home Assistant hinzufügen](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fvothmarkus%2FPrintBridge-MX). Alternativ im App-Store unter Repositories `https://github.com/vothmarkus/PrintBridge-MX` eintragen.
+3. **PrintBridge MX** installieren. ESP-Adresse und freigegebenes LAN vor dem Start anpassen. Testseite aus dem Bedienfeld drucken.
+4. Zum Drucken ausschließlich die IPP-Adresse aus dem Bedienfeld benutzen. Der ESP selbst bietet kein IPP an.
+5. Optional [Blueprint importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fvothmarkus%2FPrintBridge-MX%2Fblob%2Fmain%2Fblueprints%2Ffingerbot.yaml) und wie in der [App-Anleitung](printbridge_mx/DOCS.md) konfigurieren.
+
+## Grenzen
+
+Nur für ein vertrauenswürdiges lokales Netz. Alle zugelassenen Clients können ohne Anmeldung drucken und damit bei aktivierter Automation den Drucker einschalten. RAW und die optionalen UDP-Meldungen sind unverschlüsselt. Eine Quell-IP-Prüfung ist keine Authentifizierung. Keine Ports ins Internet weiterleiten. Das Projekt richtet sich an dieses USB-Modell und ersetzt keinen universellen Druckertreiber.
+
+Die Warteschlange gehört CUPS. Nach dem Absenden kann der Client den Status in CUPS prüfen. Bei einem Abbruch nach Beginn der USB-Übertragung sind unvollständige oder doppelte Seiten möglich. Die App speichert die Warteschlange nicht dauerhaft über Neuinstallation oder Containerwechsel hinweg.
+
+## Entwicklung
+
+`sh tests/run.sh` unter Linux mit Python 3 und g++ ausführen. Die Tests verwenden lokale Sockets und einen simulierten USB-Host. TCP 9100 und UDP 9101 müssen auf dem Testrechner frei sein. Die Tests bitte in einem isolierten Netz starten. Der App-Build prüft die SpliX-Quellen, die generierte PPD und eine Raster-Testseite. Änderungen stehen im [Changelog](printbridge_mx/CHANGELOG.md). SpliX und die davon abgeleitete Samsung-PPD unterliegen den mitgelieferten [Lizenzbedingungen](printbridge_mx/COPYING).
