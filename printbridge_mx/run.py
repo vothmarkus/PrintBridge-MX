@@ -1,7 +1,16 @@
 import ipaddress, json, os, signal, socket, subprocess as sp, time, fcntl, struct
 from pathlib import Path
 Q = "Samsung_M262x_282x_Series"
-def config(base, ip, lan, air, minutes=0):
+def config(base, ip, lan, air, minutes=0, proxy_host=""):
+    import re
+    alias = ""
+    if proxy_host:
+        if len(proxy_host) > 253 or not all(
+            re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
+            for label in proxy_host.split(".")
+        ):
+            raise ValueError("proxy_host: nur DNS-Name ohne Protokoll, Port oder Pfad")
+        alias = f"ServerAlias {proxy_host.lower()}\n"
     assert 'Listen localhost:631' in base and '<Location />' in base
     base = base.replace('Listen localhost:631', f'Listen 127.0.0.1:631\nListen {ip}:631')
     base = base.replace('Browsing Yes', 'Browsing Yes' if air else 'Browsing No')
@@ -13,7 +22,7 @@ def config(base, ip, lan, air, minutes=0):
     return base+f"""
 ServerAlias printbridge-mx.local
 ServerAlias printbridge-mx
-PreserveJobFiles No
+{alias}PreserveJobFiles No
 PreserveJobHistory {minutes*60 if minutes else "No"}
 MaxJobs 30
 MaxRequestSize 104857600
@@ -63,7 +72,7 @@ def main():
     print(f'IPP ipp://{ip}:631/printers/{Q} | LAN {lan} | ESP {esp}:9100')
     for d in ['/run/cups','/run/dbus','/run/avahi-daemon']:
         Path(d).mkdir(exist_ok=True,parents=True)
-    Path('/etc/cups/cupsd.conf').write_text(config(Path('/usr/share/cups/cupsd.conf.default').read_text(),ip,lan,air,minutes))
+    Path('/etc/cups/cupsd.conf').write_text(config(Path('/usr/share/cups/cupsd.conf.default').read_text(),ip,lan,air,minutes,opts.get('proxy_host') or ''))
     diag = opts.get('ipp_diagnose', False)
     if diag:
         with Path('/etc/cups/cupsd.conf').open('a') as out:
