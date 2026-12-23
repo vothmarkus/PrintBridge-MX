@@ -1,8 +1,9 @@
-import ipaddress, json, os, signal, socket, subprocess as sp, time, fcntl, struct
+import ipaddress, json, os, re, socket, subprocess as sp, time, fcntl, struct
 from pathlib import Path
+from urllib.parse import urlsplit
+import discovery
 Q = "Samsung_M262x_282x_Series"
 def config(base, ip, lan, air, minutes=0, proxy_host=""):
-    import re
     alias = ""
     if proxy_host:
         if len(proxy_host) > 253 or not all(
@@ -25,6 +26,7 @@ ServerAlias printbridge-mx
 {alias}PreserveJobFiles No
 PreserveJobHistory {minutes*60 if minutes else "No"}
 MaxJobs 30
+DirtyCleanInterval 1
 MaxRequestSize 104857600
 BrowseDNSSDSubTypes _cups,_print,_universal
 """
@@ -41,8 +43,34 @@ def route(esp):
             if socket.inet_ntoa(data[20:24])==ip:
                 return ip,name
     raise RuntimeError('Kein LAN-Interface zum ESP gefunden')
+
+
+def access_path(request):
+    # Allow public CUPS paths, never log query strings, user names, job IDs or arbitrary filenames.
+    try:
+        path = urlsplit(request).path
+    except ValueError:
+        return '[ungültig]'
+    if path in ('/', '/printers', '/printers/', '/jobs', '/admin', '/admin/', '/classes/',
+                '/favicon.ico', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png',
+                '/cups.css', '/cups-printable.css', '/icon.png', '/printer.png',
+                '/ipp', '/ipp/', '/ipp/print', '/ipp/printer', '/ipp/print/', '/ipp/port1', '/ipp/printer/',
+                '/eSCL/ScannerCapabilities', '/eSCL/ScannerStatus', '/.well-known/ipp',
+                '/printers/' + Q, '/printers/' + Q + '/', '/printers/' + Q + '.png',
+                '/printers/' + Q + '.ppd', '/icons/' + Q + '.png', '/images/generic.png',
+                '/images/cups.png', '/icons/printer.png', '/icons/printer-128.png',
+                '/printers/' + Q + '/icon.png', '/printers/' + Q + '/.well-known/ipp'):
+        return path
+    if re.fullmatch(r'/(?:images/|icons/)?(?:printer|icon|logo|generic|favicon)[_-]?[0-9]{0,4}\.(?:png|ico|jpg)', path):
+        return path
+    for prefix in ('/printers/', '/jobs/', '/ipp/', '/icons/', '/images/', '/admin/',
+                   '/classes/', '/.well-known/', '/eSCL/'):
+        if path.startswith(prefix):
+            return prefix + '[verdeckt]'
+    return '[anderer Pfad]'
+
+
 def log_cups(stream):
-    import re
     for raw in stream:
         line = raw.decode('utf-8', 'replace').rstrip()
         # Forward normal scheduler warnings, but strip users and URLs from access lines.
@@ -55,8 +83,18 @@ def log_cups(stream):
         host, stamp, method, path, status, op, result = match.groups()
         if host in ('localhost', '127.0.0.1', '::1'):
             continue
-        target = Q if path == '/printers/' + Q else 'anderer Pfad'
+        target = access_path(path)
         print(f'[IPP] {stamp} {host} {method} {target} HTTP {status} {op or "-"} {result or "-"}')
+
+def files_config(base, server_root, diag):
+    # Keep CUPS-managed printer identity and keychain over container replacements.
+    # RequestRoot (spool), CacheDir and StateDir retain their ephemeral defaults.
+    clean = [line for line in base.splitlines() if not re.match(
+        r'^\s*(ServerRoot|ServerKeychain|AccessLog|ErrorLog)\s', line, re.I)]
+    clean += [f'ServerRoot {server_root}', f'ServerKeychain {server_root}/ssl',
+              'ErrorLog stderr', 'AccessLog stderr' if diag else 'AccessLog /var/log/cups/access_log']
+    return '\n'.join(clean) + '\n'
+
 
 def main():
     opts=json.loads(Path('/data/options.json').read_text())
@@ -66,21 +104,29 @@ def main():
         raise ValueError('Private IPv4-Adresse und privates LAN in CIDR-Schreibweise angeben')
     ip,iface=route(esp)
     air=opts['airprint']
+    only_ipp = air and opts.get('nur_ipp_ankuendigen', False)
+    discovery.clear_service()
+    print('Netzwerkerkennung:', 'nur IPP (Test)' if only_ipp else 'CUPS automatisch' if air else 'aus')
     minutes=int(opts.get('verlauf_minuten',0))
     if not 0<=minutes<=1440: raise ValueError('Ungültige Verlaufsdauer')
     print(f'CUPS-Verlauf: {minutes} min, Druckdateien nach Abschluss löschen')
     print(f'IPP ipp://{ip}:631/printers/{Q} | LAN {lan} | ESP {esp}:9100')
     for d in ['/run/cups','/run/dbus','/run/avahi-daemon']:
         Path(d).mkdir(exist_ok=True,parents=True)
-    Path('/etc/cups/cupsd.conf').write_text(config(Path('/usr/share/cups/cupsd.conf.default').read_text(),ip,lan,air,minutes,opts.get('proxy_host') or ''))
+    Path('/etc/cups/cupsd.conf').write_text(config(Path('/usr/share/cups/cupsd.conf.default').read_text(),ip,lan,air and not only_ipp,minutes,opts.get('proxy_host') or ''))
     diag = opts.get('ipp_diagnose', False)
     if diag:
         with Path('/etc/cups/cupsd.conf').open('a') as out:
             out.write('AccessLogLevel all\n')
     files=Path('/etc/cups/cups-files.conf')
-    settings = files.read_text().replace('ErrorLog /var/log/cups/error_log','ErrorLog stderr')
-    settings = '\n'.join(line for line in settings.splitlines() if line.strip() != 'AccessLog stderr')
-    files.write_text(settings + ('\nAccessLog stderr\n' if diag else '\n'))
+    server_root = Path('/data/printbridge-cups')
+    # Filters run as lp and must be able to reach their PPD. Never open up /data.
+    if not server_root.parent.stat().st_mode & 0o001:
+        print('Hinweis: /data nicht allgemein durchsuchbar. CUPS-Konfiguration bleibt im Container.')
+        server_root = Path('/etc/cups')
+    server_root.mkdir(exist_ok=True)
+    (server_root / 'ssl').mkdir(exist_ok=True, mode=0o700)
+    files.write_text(files_config(files.read_text(), server_root, diag))
     sp.run(['cupsd','-t'],check=True)
     if air:
         Path('/etc/avahi/avahi-daemon.conf').write_text(f"""[server]
@@ -116,6 +162,7 @@ publish-workstation=no
                 '-P','/opt/mx/m262x.ppd','-o','printer-is-shared=true','-o','PageSize=A4',
                 '-o','Resolution=600dpi','-o','Duplex=None','-o','printer-error-policy=retry-job'],check=True)
         sp.run(['lpstat','-p',Q,'-v'],check=True)
+        discovery.start(Q, ip, air, only_ipp, diag)
         if opts.get("wake_signal", False):
             import wake
             wake.launch(Q, str(esp), ip)

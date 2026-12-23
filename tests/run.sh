@@ -14,3 +14,4 @@ for i in range(3,10):
 assert not wake.processing({},run.Q)
 print('IPP states OK')
 PY
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=printbridge_mx python3 tests/test_discovery.py

@@ -22,7 +22,7 @@ Ein USB-Laserdrucker als Netzwerkdrucker für Windows, Android und iOS. Getestet
 
 Nur für ein vertrauenswürdiges lokales Netz. Alle zugelassenen Clients können ohne Anmeldung drucken und damit bei aktivierter Automation den Drucker einschalten. RAW und die optionalen UDP-Meldungen sind unverschlüsselt. Eine Quell-IP-Prüfung ist keine Authentifizierung. Keine Ports ins Internet weiterleiten. Das Projekt richtet sich an dieses USB-Modell und ersetzt keinen universellen Druckertreiber.
 
-Die Warteschlange gehört CUPS. Nach dem Absenden kann der Client den Status in CUPS prüfen. Bei einem Abbruch nach Beginn der USB-Übertragung sind unvollständige oder doppelte Seiten möglich. Die App speichert die Warteschlange nicht dauerhaft über Neuinstallation oder Containerwechsel hinweg.
+Die Warteschlange gehört CUPS. Nach dem Absenden kann der Client den Status in CUPS prüfen. Bei einem Abbruch nach Beginn der USB-Übertragung sind unvollständige oder doppelte Seiten möglich. Offene Aufträge können bei einem Update verloren gehen. Seit Beta 9 speichert die App die Druckerkonfiguration samt UUID und CUPS-Schlüsseln im privaten App-Verzeichnis, sofern es für die CUPS-Filter durchsuchbar ist. Backups vertraulich behandeln. Siehe [Diagnose und Vergleich der Druckererkennung](printbridge_mx/DOCS.md#druckererkennung-prüfen).
 
 ## Entwicklung
 

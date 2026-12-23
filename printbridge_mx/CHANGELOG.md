@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.0.0-beta.9
+
+- CUPS behält seine Warteschlangenkonfiguration und eigenen TLS-Schlüssel bei Containerwechseln im privaten App-Verzeichnis. Beim Wechsel von Beta 8 kann sich die Druckerkennung einmal ändern. Druckdateien bleiben außerhalb dieses Verzeichnisses.
+- Für die von CUPS gemeldete Symbol-URL wird das PrintBridge-Symbol mitgeliefert.
+- `ipp_diagnose` zeigt einen Startbericht in der App, vergleicht DNS-SD mit der IPP-Kennung und macht bekannte HTTP-Pfade ohne Abfrageparameter sichtbar.
+- `nur_ipp_ankuendigen` ist ein optionaler Vergleichstest im vertrauenswürdigen LAN. Standardmäßig bleibt die automatische CUPS-Ankündigung aktiv. ESPHome, Treiber und Fingerbot bleiben unverändert.
+
 ## 1.0.0-beta.8
 
 - Optionaler `proxy_host` als zusätzlicher CUPS-ServerAlias für interne Reverse Proxys. Bei HTTP 400 den DNS-Namen des Proxys eintragen und neu starten. Standardmäßig leer.

@@ -1,4 +1,5 @@
 import wake
+import discovery
 import html, secrets, threading, time, subprocess as sp
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
@@ -31,11 +32,17 @@ class Page(BaseHTTPRequestHandler):
             numbers=[row.split()[0][len(s.queue)+1:] for row in rows.splitlines() if row.startswith(s.queue+'-')]
             numbers=sorted([int(n) for n in numbers if n.isdecimal()],reverse=True)
             history=(f'{s.minutes} Min. · '+(', '.join('#'+str(n) for n in numbers) or 'Keine beendeten Aufträge')) if valid else 'Verlauf nicht abrufbar'
+        diag = ''
+        if discovery.snapshot:
+            diag = ('<section><details><summary>IPP und Netzwerkerkennung beim Start</summary>'
+                    '<pre>' + html.escape(discovery.snapshot) + '</pre>'
+                    '<small>Lokale Sicht der App. Die Antwort am Handy kann abweichen.</small>'
+                    '</details></section>')
         data=f"""<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PrintBridge MX</title><style>
 body{{font:16px/1.5 system-ui;margin:0;background:#eff4f7;color:#173040}}main{{max-width:620px;margin:6vh auto;padding:24px}}
 h1{{font-size:26px;margin:0}}section{{padding:20px;background:white;border-radius:16px;margin:20px 0;overflow-wrap:anywhere}}
-p{{overflow-wrap:anywhere}}button,a{{font:inherit;font-weight:600;color:#006561}}button{{background:#006561;color:white;padding:13px 18px;border:0;border-radius:10px;cursor:pointer}}a{{display:inline-block;padding:12px}}small{{color:#465865}}
+pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}}summary{{cursor:pointer;font-weight:600}}p{{overflow-wrap:anywhere}}button,a{{font:inherit;font-weight:600;color:#006561}}button{{background:#006561;color:white;padding:13px 18px;border:0;border-radius:10px;cursor:pointer}}a{{display:inline-block;padding:12px}}small{{color:#465865}}
 
 @media(prefers-color-scheme:dark){{body{{background:#11191e;color:#eef6fa}}section{{background:#203039}}a{{color:#80ede3}}}}
 </style>
@@ -44,7 +51,7 @@ p{{overflow-wrap:anywhere}}button,a{{font:inherit;font-weight:600;color:#006561}
 <section><strong>Fingerbot-Signal</strong><p>{html.escape(wake.status)}</p><small>Nur bei getrennter USB-Verbindung fordert der ESP einen Tastendruck an.</small></section>
 <section><strong>Beendete CUPS-Aufträge</strong><p>{html.escape(history)}</p><small>Auch abgebrochene Aufträge können hier erscheinen.</small></section>
 <form method="post" action="./"><input type="hidden" name="token" value="{s.token}"><button>Testseite drucken</button> <a href="./">Aktualisieren</a></form>
-<p role="status">{html.escape(s.message)}</p><small>Eine A4-Seite mit Graustufen · 600 dpi</small><section><strong>IPP-Adresse</strong><p>ipp://{s.ip}:631/printers/{s.queue}</p></section></main></html>""".encode()
+<p role="status">{html.escape(s.message)}</p><small>Eine A4-Seite mit Graustufen · 600 dpi</small><section><strong>IPP-Adresse</strong><p>ipp://{s.ip}:631/printers/{s.queue}</p></section>{diag}</main></html>""".encode()
         self.send_response(200)
         self.send_header('Content-Type','text/html; charset=utf-8')
         self.send_header('Cache-Control','no-store')

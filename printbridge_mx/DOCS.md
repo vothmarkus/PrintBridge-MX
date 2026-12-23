@@ -14,6 +14,8 @@
 | esp_ip | Reservierte IPv4-Adresse des ESP. Die Vorgabe ist ein Beispiel. |
 | lan | Freigegebenes privates IPv4-Netz in CIDR-Schreibweise. Der Host wählt die Schnittstelle über die Route zum ESP. |
 | airprint | Avahi und mDNS für die automatische Suche. Bei Konflikten deaktivieren und manuell per IPP hinzufügen. |
+| ipp_diagnose | Beim Start Druckereigenschaften und lokale DNS-SD-Einträge prüfen. Zugriffe im Protokoll ausgeben. Standardmäßig aus. |
+| nur_ipp_ankuendigen | Vergleichstest, nur mit `airprint`. Avahi kündigt nur `_ipp._tcp` für die vorhandene Queue an. Standardmäßig aus. Clients können dabei unverschlüsselt drucken. |
 | verlauf_minuten | 0 deaktiviert die Historie. 1 bis 1440 Minuten speichern Metadaten wie Benutzernamen und Dokumenttitel zeitweise. Maximal 30 Aufträge. |
 | wake_signal | Standardmäßig aus. Aktivieren, wenn die ESPHome-Brücke ab 0.3.0 und die Fingerbot-Automation eingerichtet sind. |
 
@@ -38,15 +40,25 @@ Bei nicht verfügbarem ESP oder Schalter, Papiermangel mit angeschlossenem USB, 
 [OpenPrinting SpliX](https://github.com/OpenPrinting/splix), Snapshot master mit ChangeLog 2.0.2, GPL siehe COPYING. Die SHA-256-Prüfsumme steht im Dockerfile. Beim Build wird in module.mk für Debian -ljbig85 durch -ljbig ersetzt. Die Samsung-Definition wird direkt kompiliert und mit der beiliegenden PPD verglichen. Historische interne Versionsfelder 2.0.0 im PPD und Filter stammen aus dem Quellprojekt.
 
 
-## Android meldet „Drucker momentan nicht verfügbar“
+## Druckererkennung prüfen
 
-Bei leerer Warteschlange `ipp_diagnose` einschalten, speichern und die App neu starten. Den Druckdialog am Handy neu öffnen und die Uhrzeit notieren. Bei einer Störung die Druckerseite im Browser desselben Handys neu laden. Im App-Protokoll anhand der Client-IP vergleichen:
+1. Vor dem Update alle Druckaufträge abschließen. Beim Umstieg von Beta 8 kann sich die Kennung einmal ändern. Nur wenn noch ein alter Eintrag auftaucht, den aktuell gefundenen Drucker in der vollständigen Druckerliste auswählen.
+2. Für den ersten Test `airprint: true`, `ipp_diagnose: true` und `nur_ipp_ankuendigen: false` setzen. Die übrigen Optionen beibehalten. Speichern und die App neu starten. `proxy_host` ist nur ein erlaubter HTTP-Hostname. Die automatische Suche führt weiterhin direkt zu CUPS auf Port 631.
+3. Im Bedienfeld nach etwa 20 Sekunden **Aktualisieren** und **IPP und Netzwerkerkennung beim Start** öffnen. Der Bericht zeigt eine lokale IPP-Abfrage an die LAN-Adresse. Er erfasst weder die konkrete Antwort an Android noch die Sicht des Handys auf das WLAN. Die Zeile zur URI-Sicherheit beschreibt den lokalen Abruf über IPP. Sie sagt nichts über die Verschlüsselung des Handys aus.
+4. Dasselbe PDF über den gleichen Weg auf demselben Handy im gleichen WLAN öffnen. Zwischen den Versuchen den Druckdialog schließen. Die Zeit bis zur freigegebenen Drucktaste und die Uhrzeit für drei Durchläufe notieren. Für die Verfügbarkeitsprüfung muss nichts gedruckt werden. Tailscale, App, Dienst und Druckerzustand beim Vergleich unverändert lassen.
+5. Nur bei weiterhin auftretendem Fehler und im vertrauten LAN probeweise **nur** `nur_ipp_ankuendigen` aktivieren. Bei leerer Warteschlange speichern, neu starten und den Test wiederholen. Danach auf `false` zurückstellen und erneut prüfen. Zwischengespeicherte Einträge können den ersten Durchlauf beeinflussen.
+6. Diagnose nach dem Test abschalten. Vor dem Teilen IP-Adressen und UUID anonymisieren. Das App-Protokoll kann weiterhin CUPS-Warnungen und Fehlermeldungen enthalten.
 
-- GET ist der Kontrollaufruf im Browser. POST mit Get-Printer-Attributes ist die IPP-Abfrage. HTTP 200 allein genügt nicht, auch das IPP-Ergebnis prüfen.
-- Fehlt der POST, können unter anderem Erkennung, Netzwerk oder TLS vor dem HTTP-Aufruf betroffen sein. Auf zeitgleiche CUPS-Fehler achten. Ein erfolgreicher POST beweist nicht, dass der Client die Antwort verarbeitet hat.
-- Bei grauem Knopf ist kein Print-Job zu erwarten. Es ist kein Testausdruck nötig.
+### Auswertung
 
-Anschließend Diagnose ausschalten und App neu starten. Das HA-Protokoll kann IP-Adressen, Zeiten, Vorgänge und CUPS-Fehlermeldungen enthalten. Vor Weitergabe anonymisieren. Die Diagnose zeichnet keine Druckinhalte auf.
+- `[IPP lokal]` zeigt u. a. die Queue-UUID, Annahmebereitschaft, Formate, A4 und Auflösung. `[mDNS]` vergleicht die lokalen Avahi-Daten für Host-IP, Port, Pfad und UUID. Ein fehlender Eintrag bei der einmaligen Abfrage kann auch eine verzögerte Anmeldung bedeuten.
+- `[IPP]` zeigt bekannte CUPS-Pfade. Query-Parameter, Jobnummern, fremde Dateinamen und unbekannte Pfade werden in der Zugriffsübersicht ausgeblendet. Ein GET mit 404 betrifft eine Ressource, z. B. ein Bild. IPP-Operationen verwenden POST. Zum Verbindungsvergleich die CUPS-Druckerseite in einem Browser neu laden.
+- `Get-Printer-Attributes successful-ok` bestätigt eine erfolgreiche CUPS-Antwort. Die Verarbeitung am Handy ist damit noch offen. `Print-Job successful-ok` bestätigt die Annahme des Druckauftrags. Den Ausdruck am Gerät prüfen.
+- Der Testmodus ersetzt die CUPS-Ankündigung durch einen Avahi-Eintrag mit den von CUPS gelesenen Formaten und der Queue-UUID. Der AirPrint-Untertyp wird nur mit gemeldeter URF-Unterstützung gesetzt. TLS am Server und der Reverse Proxy bleiben aktiv. Eine Verbesserung grenzt die Ursache auf die Erkennung oder die Protokollwahl ein. Sie beweist keinen Zertifikatsfehler. Falls die Ankündigung ausfällt, den Testmodus ausschalten.
+
+### Speicherung ab Beta 9
+
+CUPS verwaltet seine Warteschlange, PPD und eigenen TLS-Schlüssel in `/data/printbridge-cups`. Diese Dateien können in App-Backups enthalten sein. Backups vertraulich behandeln und nicht zwei Kopien derselben Identität im selben Netz betreiben. Ist `/data` für die Filter nicht durchsuchbar, bleibt die Konfiguration im Container und die App meldet das beim Start. Die App ändert keine Berechtigungen von `/data`. Spool und Auftragsverlauf werden nicht in dieses Verzeichnis verlegt. Offene Druckaufträge vor Updates abschließen.
 
 ### Gegenprobe unter Windows
 
