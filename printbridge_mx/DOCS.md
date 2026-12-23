@@ -35,3 +35,18 @@ Bei nicht verfügbarem ESP oder Schalter, Papiermangel mit angeschlossenem USB, 
 ## Herkunft
 
 [OpenPrinting SpliX](https://github.com/OpenPrinting/splix), Snapshot master mit ChangeLog 2.0.2, GPL siehe COPYING. Die SHA-256-Prüfsumme steht im Dockerfile. Beim Build wird in module.mk für Debian -ljbig85 durch -ljbig ersetzt. Die Samsung-Definition wird direkt kompiliert und mit der beiliegenden PPD verglichen. Historische interne Versionsfelder 2.0.0 im PPD und Filter stammen aus dem Quellprojekt.
+
+
+## Android meldet „Drucker momentan nicht verfügbar“
+
+Bei leerer Warteschlange `ipp_diagnose` einschalten, speichern und die App neu starten. Den Druckdialog am Handy neu öffnen und die Uhrzeit notieren. Bei einer Störung die Druckerseite im Browser desselben Handys neu laden. Im App-Protokoll anhand der Client-IP vergleichen:
+
+- GET ist der Kontrollaufruf im Browser. POST mit Get-Printer-Attributes ist die IPP-Abfrage. HTTP 200 allein genügt nicht, auch das IPP-Ergebnis prüfen.
+- Fehlt der POST, können unter anderem Erkennung, Netzwerk oder TLS vor dem HTTP-Aufruf betroffen sein. Auf zeitgleiche CUPS-Fehler achten. Ein erfolgreicher POST beweist nicht, dass der Client die Antwort verarbeitet hat.
+- Bei grauem Knopf ist kein Print-Job zu erwarten. Es ist kein Testausdruck nötig.
+
+Anschließend Diagnose ausschalten und App neu starten. Das HA-Protokoll kann IP-Adressen, Zeiten, Vorgänge und CUPS-Fehlermeldungen enthalten. Vor Weitergabe anonymisieren. Die Diagnose zeichnet keine Druckinhalte auf.
+
+### Gegenprobe unter Windows
+
+Mit `Get-Printer | Format-Table Name,DriverName,PortName` die Anschlüsse prüfen. Bei mehreren Einträgen den automatisch erkannten Drucker und den direkt per CUPS-URL eingerichteten Drucker getrennt prüfen. Uhrzeiten und Treiber notieren. Ein WSD-Port allein belegt keine bestimmte Fehlerursache. Für den Vergleich die im Bedienfeld angegebene Warteschlange verwenden, nicht die RAW-Adresse des ESP.
