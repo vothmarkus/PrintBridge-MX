@@ -1,5 +1,5 @@
 name: PrintBridge MX
-version: "1.0.0-beta.7"
+version: "1.0.0-beta.8"
 slug: printbridge_mx
 url: https://github.com/vothmarkus/PrintBridge-MX
 description: Samsung M262x/282x über ESP32, SpliX, CUPS und AirPrint
@@ -12,6 +12,7 @@ ingress: true
 ingress_port: 0
 panel_icon: mdi:printer
 options:
+  proxy_host: ""
   ipp_diagnose: false
   wake_signal: false
   esp_ip: "192.168.1.60"
@@ -19,6 +20,7 @@ options:
   airprint: true
   verlauf_minuten: 0
 schema:
+  proxy_host: str?
   ipp_diagnose: bool?
   wake_signal: bool
   esp_ip: str
