@@ -10,6 +10,7 @@
 
 | Option | Bedeutung |
 | --- | --- |
+| proxy_host | Optionaler DNS-Name für die CUPS-Weboberfläche hinter einem internen Reverse Proxy. Nur den Hostnamen eintragen, etwa `cups.home`, ohne Protokoll, Port oder Pfad. Leer lassen, wenn kein Proxy genutzt wird. Der Proxy muss diesen Host-Header an CUPS weiterreichen. Nur im vertrauenswürdigen LAN freigeben. Die IPP-Ankündigung bleibt unverändert. |
 | esp_ip | Reservierte IPv4-Adresse des ESP. Die Vorgabe ist ein Beispiel. |
 | lan | Freigegebenes privates IPv4-Netz in CIDR-Schreibweise. Der Host wählt die Schnittstelle über die Route zum ESP. |
 | airprint | Avahi und mDNS für die automatische Suche. Bei Konflikten deaktivieren und manuell per IPP hinzufügen. |
