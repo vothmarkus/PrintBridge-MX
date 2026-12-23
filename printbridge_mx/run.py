@@ -32,6 +32,23 @@ def route(esp):
             if socket.inet_ntoa(data[20:24])==ip:
                 return ip,name
     raise RuntimeError('Kein LAN-Interface zum ESP gefunden')
+def log_cups(stream):
+    import re
+    for raw in stream:
+        line = raw.decode('utf-8', 'replace').rstrip()
+        # Forward normal scheduler warnings, but strip users and URLs from access lines.
+        if re.match(r'^[A-Za-z] \[', line):
+            print(line)
+            continue
+        match = re.match(r'^(\S+) \S+ .*? \[([^]]+)\] "([A-Z]+) (\S+) HTTP/[\d.]+" (\d{3}) \S+(?: ([\w.-]+) ([\w.-]+))?', line)
+        if not match:
+            continue
+        host, stamp, method, path, status, op, result = match.groups()
+        if host in ('localhost', '127.0.0.1', '::1'):
+            continue
+        target = Q if path == '/printers/' + Q else 'anderer Pfad'
+        print(f'[IPP] {stamp} {host} {method} {target} HTTP {status} {op or "-"} {result or "-"}')
+
 def main():
     opts=json.loads(Path('/data/options.json').read_text())
     esp=ipaddress.IPv4Address(opts['esp_ip'])
@@ -47,8 +64,14 @@ def main():
     for d in ['/run/cups','/run/dbus','/run/avahi-daemon']:
         Path(d).mkdir(exist_ok=True,parents=True)
     Path('/etc/cups/cupsd.conf').write_text(config(Path('/usr/share/cups/cupsd.conf.default').read_text(),ip,lan,air,minutes))
+    diag = opts.get('ipp_diagnose', False)
+    if diag:
+        with Path('/etc/cups/cupsd.conf').open('a') as out:
+            out.write('AccessLogLevel all\n')
     files=Path('/etc/cups/cups-files.conf')
-    files.write_text(files.read_text().replace('ErrorLog /var/log/cups/error_log','ErrorLog stderr'))
+    settings = files.read_text().replace('ErrorLog /var/log/cups/error_log','ErrorLog stderr')
+    settings = '\n'.join(line for line in settings.splitlines() if line.strip() != 'AccessLog stderr')
+    files.write_text(settings + ('\nAccessLog stderr\n' if diag else '\n'))
     sp.run(['cupsd','-t'],check=True)
     if air:
         Path('/etc/avahi/avahi-daemon.conf').write_text(f"""[server]
@@ -66,7 +89,11 @@ publish-workstation=no
         sp.run(['dbus-daemon','--system','--fork'],check=True)
         sp.run(['avahi-daemon','--daemonize','--no-chroot','--no-rlimits'],check=True)
     os.environ['CUPS_SERVER']='/run/cups/cups.sock'
-    p=sp.Popen(['cupsd','-f'])
+    p=sp.Popen(['cupsd','-f'], stderr=sp.PIPE if diag else None)
+    if diag:
+        import threading
+        threading.Thread(target=log_cups, args=(p.stderr,), daemon=True).start()
+        print('[IPP] Diagnose aktiv. Zum Vergleich die CUPS-Druckerseite vom Handy öffnen.')
     try:
         for i in range(60):
             if p.poll() is not None:
