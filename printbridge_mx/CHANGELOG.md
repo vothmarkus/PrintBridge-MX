@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.0-beta.7
+
+- Optionale IPP-Diagnose im App-Protokoll für sporadisch nicht verfügbare Drucker. Standardmäßig aus. Keine Änderung an ESPHome, Druckeradresse oder Druckverarbeitung.
+
 ## 1.0.0-beta.6 · ESPHome 0.3.0
 
 - Installation über das HA-App-Repository, getrennte ESPHome-Quellen und Blueprint.
