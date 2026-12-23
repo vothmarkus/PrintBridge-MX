@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.0-beta.8
+
+- Optionaler `proxy_host` als zusätzlicher CUPS-ServerAlias für interne Reverse Proxys. Bei HTTP 400 den DNS-Namen des Proxys eintragen und neu starten. Standardmäßig leer.
+
 ## 1.0.0-beta.7
 
 - Optionale IPP-Diagnose im App-Protokoll für sporadisch nicht verfügbare Drucker. Standardmäßig aus. Keine Änderung an ESPHome, Druckeradresse oder Druckverarbeitung.
