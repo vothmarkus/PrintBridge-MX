@@ -13,7 +13,7 @@ configuration:
     description: Clients may print without encryption. Use only on a trusted LAN. Disable to also advertise IPPS. Server TLS remains available.
   wake_signal:
     name: Send job signal for Fingerbot
-    description: Notify the ESP32 of processing jobs via UDP 9101. The Fingerbot automation handles button presses when USB is disconnected.
+    description: Notify the ESP32 via UDP 9101 and wait up to 30 seconds for the print port. The Fingerbot automation handles button presses when USB is disconnected.
   verlauf_minuten:
     name: Job history (minutes)
     description: Set to 0 to disable. Retain up to 30 jobs for up to 1440 minutes. Metadata can include names and document titles.

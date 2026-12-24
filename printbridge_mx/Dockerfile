@@ -13,7 +13,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends cups cups-filters cups-client cups-ipp-utils ghostscript libcupsimage2t64 libjbig0 avahi-daemon avahi-utils dbus python3 python3-cups tini && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/optimized/rastertoqpdl /usr/lib/cups/filter/rastertoqpdl
 COPY --from=build /src/ppd/samsung.drv /usr/share/cups/drv/splix-samsung.drv
+COPY mxwake.py /usr/lib/cups/backend/mxwake
 COPY icon.png /var/cache/cups/images/Samsung_M262x_282x_Series.png
 COPY m262x.ppd test.pdf discovery.py run.py wake.py panel.py selftest.sh /opt/mx/
-RUN chmod 755 /usr/lib/cups/filter/rastertoqpdl && test -x /usr/lib/cups/backend/socket && cupstestppd /opt/mx/m262x.ppd && sh /opt/mx/selftest.sh
+RUN chmod 755 /usr/lib/cups/backend/mxwake /usr/lib/cups/filter/rastertoqpdl && test -x /usr/lib/cups/backend/socket && cupstestppd /opt/mx/m262x.ppd && sh /opt/mx/selftest.sh
 ENTRYPOINT ["/usr/bin/tini","-g","--","python3","-u","/opt/mx/run.py"]

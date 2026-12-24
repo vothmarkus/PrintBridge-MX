@@ -96,6 +96,11 @@ def files_config(base, server_root, diag):
     return '\n'.join(clean) + '\n'
 
 
+def device_uri(esp, wake_enabled):
+    scheme = "mxwake" if wake_enabled else "socket"
+    return f"{scheme}://{esp}:9100"
+
+
 def main():
     opts=json.loads(Path('/data/options.json').read_text())
     esp=ipaddress.IPv4Address(opts['esp_ip'])
@@ -104,6 +109,7 @@ def main():
         raise ValueError('Private IPv4-Adresse und privates LAN in CIDR-Schreibweise angeben')
     ip,iface=route(esp)
     air=opts['airprint']
+    wake_enabled = opts.get('wake_signal', False)
     only_ipp = air and opts.get('nur_ipp_ankuendigen', True)
     discovery.clear_service()
     mode = ('Nur IPP · unverschlüsselter Druck möglich' if only_ipp else
@@ -160,12 +166,13 @@ publish-workstation=no
             time.sleep(.25)
         else:
             raise RuntimeError('CUPS antwortet nicht')
-        sp.run(['lpadmin','-p',Q,'-E','-D','Samsung PrintBridge MX','-v',f'socket://{esp}:9100',
+        sp.run(['lpadmin','-p',Q,'-E','-D','Samsung PrintBridge MX','-v',device_uri(esp, wake_enabled),
                 '-P','/opt/mx/m262x.ppd','-o','printer-is-shared=true','-o','PageSize=A4',
                 '-o','Resolution=600dpi','-o','Duplex=None','-o','printer-error-policy=retry-job'],check=True)
         sp.run(['lpstat','-p',Q,'-v'],check=True)
         discovery.start(Q, ip, air, only_ipp, diag)
-        if opts.get("wake_signal", False):
+        if wake_enabled:
+            print("Fingerbot aktiv · bis zu 30 s auf USB-Druckport warten", flush=True)
             import wake
             wake.launch(Q, str(esp), ip)
         import panel

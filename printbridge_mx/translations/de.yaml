@@ -13,7 +13,7 @@ configuration:
     description: Die Suche zeigt nur IPP an. Druckdaten können unverschlüsselt übertragen werden. Nur im vertrauenswürdigen LAN verwenden. Ausschalten, um auch IPPS anzukündigen. TLS bleibt am Server verfügbar.
   wake_signal:
     name: Auftragssignal für den Fingerbot
-    description: Meldet laufende Aufträge an den ESP32 über UDP 9101. Zum Tastendruck bei getrenntem USB ist die Fingerbot-Automation erforderlich.
+    description: Meldet laufende Aufträge über UDP 9101 und wartet bis zu 30 Sekunden auf den Druckport. Zum Tastendruck bei getrenntem USB ist die Fingerbot-Automation erforderlich.
   verlauf_minuten:
     name: Auftragsverlauf (Minuten)
     description: 0 deaktiviert den Verlauf. Bis zu 1440 Minuten und 30 Aufträge. Metadaten können Namen und Dokumenttitel enthalten.

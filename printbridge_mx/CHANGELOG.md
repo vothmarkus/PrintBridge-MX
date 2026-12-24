@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.1
+
+- Bei aktivem Fingerbot-Signal wartet das CUPS-Backend bis zu 30 Sekunden auf den Druckport. Ist der Drucker bereits verbunden, beginnt die Übergabe sofort.
+- Während der Einschaltphase meldet CUPS den Auftrag als in Bearbeitung. Nach Ablauf der Frist gelten die normalen Verbindungsversuche.
+- Nur die App aktualisieren. ESPHome 1.0.0, Blueprint, IPP-Adresse und Einstellungen bleiben unverändert.
+
 ## 1.0.0
 
 - Deutsche und englische Optionsnamen mit Hilfetexten. Bestehende Schlüssel bleiben erhalten.
