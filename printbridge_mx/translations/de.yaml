@@ -1,10 +1,10 @@
 configuration:
   esp_ip:
     name: IP-Adresse des ESP32
-    description: Feste IPv4-Adresse der USB-Brücke. Druckdaten gehen an TCP-Port 9100.
+    description: auto sucht beim Start per mDNS nach genau einer PrintBridge MX. Alternativ eine feste IPv4-Adresse eintragen.
   lan:
     name: Zugelassenes Drucknetz
-    description: Privates IPv4-Netz in CIDR-Schreibweise, z. B. 192.168.1.0/24. Geräte in diesem Netz können ohne Anmeldung drucken.
+    description: auto nutzt das lokale IPv4-Netz der HA-Schnittstelle zum ESP32. Alternativ CIDR angeben, z. B. 192.168.1.0/24. Geräte in diesem Netz können ohne Anmeldung drucken.
   airprint:
     name: Automatische Druckersuche (mDNS und AirPrint)
     description: Macht die Warteschlange im lokalen Netz sichtbar. Bei ausgeschalteter Suche bleibt die direkte IPP-Adresse verfügbar.
@@ -16,7 +16,7 @@ configuration:
     description: Meldet laufende Aufträge über UDP 9101 und wartet bis zu 30 Sekunden auf den Druckport. Zum Tastendruck bei getrenntem USB ist die Fingerbot-Automation erforderlich.
   verlauf_minuten:
     name: Auftragsverlauf (Minuten)
-    description: 0 deaktiviert den Verlauf. Bis zu 1440 Minuten und 30 Aufträge. Metadaten können Namen und Dokumenttitel enthalten.
+    description: 1 bis 1440 Minuten, standardmäßig 1 Minute für die Statusabfrage nach dem Druck. Bis zu 30 Aufträge mit Namen und Dokumenttiteln. Druckdateien werden nach Abschluss gelöscht.
   proxy_host:
     name: Hostname des internen Reverse Proxys
     description: Optional für die CUPS-Webseite, z. B. cups.home. Ohne Protokoll, Port oder Pfad. Ändert die Druckersuche nicht.

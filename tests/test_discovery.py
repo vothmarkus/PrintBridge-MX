@@ -28,6 +28,35 @@ BASE = 'Listen localhost:631\nBrowsing Yes\n<Location />\n  Order allow,deny\n</
 
 
 class TestDiscovery(unittest.TestCase):
+    def test_history_minimum(self):
+        for minutes in (0, 1, 10, 1440):
+            cfg = run.config(BASE, '192.168.1.5', '192.168.1.0/24', False, minutes)
+            self.assertIn(f'PreserveJobHistory {max(1, minutes)*60}\n', cfg)
+            self.assertIn('PreserveJobFiles No', cfg)
+
+    def test_mdns_selection(self):
+        records = {'other': (b'other', ['192.168.3.8'])}
+        with self.assertRaises(RuntimeError):
+            run.select_bridge(records)
+        records['bridge'] = (b'printbridge.mx', ['192.168.3.9'])
+        self.assertEqual(str(run.select_bridge(records)), '192.168.3.9')
+        records['second'] = (b'printbridge.mx', ['192.168.3.10'])
+        with self.assertRaises(RuntimeError):
+            run.select_bridge(records)
+
+    def test_network_defaults(self):
+        with patch.object(run, 'route', return_value=('192.168.3.5','eth0','255.255.254.0')), \
+             patch.object(run, 'find_bridge', return_value=run.ipaddress.IPv4Address('192.168.3.9')) as find:
+            fixed = dict(esp_ip='192.168.3.10', lan='192.168.3.0/24')
+            self.assertEqual(str(run.network_options(fixed)[1]), fixed['lan'])
+            find.assert_not_called()
+            self.assertEqual(str(run.network_options(dict(esp_ip='auto',lan='auto'))[1]), '192.168.2.0/23')
+            find.return_value = run.ipaddress.IPv4Address('192.168.9.9')
+            with self.assertRaises(ValueError):
+                run.network_options(dict(esp_ip='auto',lan='auto'))
+            with self.assertRaises(ValueError):
+                run.network_options(dict(esp_ip=fixed['esp_ip'],lan='0.0.0.0/0'))
+
     def test_queue_status(self):
         self.assertEqual(panel.format_status(ATTRS), "Status unbekannt · nimmt Aufträge an")
         for code, text in [(3, "Leerlauf"), (4, "In Bearbeitung"), (5, "Angehalten")]:

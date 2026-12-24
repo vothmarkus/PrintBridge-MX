@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.2
+
+- Auftragsverlauf mindestens eine Minute, bei Neuinstallationen eine Minute. So können Clients nach Abschluss den Status abrufen. Druckdateien werden weiterhin nach Abschluss gelöscht.
+- Neue Installationen finden eine einzelne PrintBridge MX per mDNS und ermitteln das zugelassene Drucknetz aus der lokalen Schnittstelle zum ESP. Die Automatik kann pro Feld durch feste Werte ersetzt werden.
+- Vor dem Update ggf. den alten Wert 0 auf 1 ändern. Bestehende feste Adressen und die ESP-Firmware bleiben unverändert.
+
 ## 1.0.1
 
 - Bei aktivem Fingerbot-Signal wartet das CUPS-Backend bis zu 30 Sekunden auf den Druckport. Ist der Drucker bereits verbunden, beginnt die Übergabe sofort.

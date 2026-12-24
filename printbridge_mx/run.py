@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import discovery
 Q = "Samsung_M262x_282x_Series"
-def config(base, ip, lan, air, minutes=0, proxy_host=""):
+def config(base, ip, lan, air, minutes=1, proxy_host=""):
     alias = ""
     if proxy_host:
         if len(proxy_host) > 253 or not all(
@@ -24,12 +24,68 @@ def config(base, ip, lan, air, minutes=0, proxy_host=""):
 ServerAlias printbridge-mx.local
 ServerAlias printbridge-mx
 {alias}PreserveJobFiles No
-PreserveJobHistory {minutes*60 if minutes else "No"}
+PreserveJobHistory {max(1, minutes)*60}
 MaxJobs 30
 DirtyCleanInterval 1
 MaxRequestSize 104857600
 BrowseDNSSDSubTypes _cups,_print,_universal
 """
+PRIVATE = tuple(map(ipaddress.IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+
+
+def select_bridge(records):
+    matches = {(name, ipaddress.IPv4Address(addr))
+               for name, (project, addresses) in records.items()
+               if project == b"printbridge.mx" for addr in addresses}
+    if len(matches) != 1:
+        raise RuntimeError(f"mDNS: {len(matches)} PrintBridge-Ziele gefunden. "
+                           "ESPHome prüfen oder esp_ip fest eintragen.")
+    return matches.pop()[1]
+
+
+def find_bridge():
+    from zeroconf import IPVersion, ServiceBrowser, Zeroconf
+    records = {}
+
+    class Listener:
+        def add_service(self, zc, kind, name):
+            info = zc.get_service_info(kind, name, timeout=1000)
+            if info:
+                records[name] = (info.properties.get(b"project_name"),
+                                 info.parsed_addresses(IPVersion.V4Only))
+
+        update_service = add_service
+
+        def remove_service(self, zc, kind, name):
+            records.pop(name, None)
+
+    zc = Zeroconf(ip_version=IPVersion.V4Only)
+    try:
+        browser = ServiceBrowser(zc, "_esphomelib._tcp.local.", Listener())
+        try:
+            time.sleep(6)
+        finally:
+            browser.cancel()
+    finally:
+        zc.close()
+    return select_bridge(records)
+
+
+def network_options(opts):
+    auto = opts['esp_ip'].strip().lower() == 'auto'
+    esp = find_bridge() if auto else ipaddress.IPv4Address(opts['esp_ip'])
+    if not any(esp in block for block in PRIVATE):
+        raise ValueError('Private ESP-IPv4-Adresse angeben')
+    ip, iface, mask = route(esp)
+    local = ipaddress.IPv4Network((ip, mask), strict=False)
+    if auto and (esp not in local or str(esp) == ip or esp in (local.network_address, local.broadcast_address)):
+        raise ValueError('mDNS-Ziel liegt nicht im lokalen LAN. esp_ip fest eintragen.')
+    lan = local if opts['lan'].strip().lower() == 'auto' else ipaddress.IPv4Network(opts['lan'])
+    if not any(lan.subnet_of(block) for block in PRIVATE):
+        raise ValueError('Privates Drucknetz in CIDR-Schreibweise angeben')
+    return esp, lan, ip, iface
+
+
 def route(esp):
     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
         s.connect((str(esp),9100))
@@ -41,7 +97,8 @@ def route(esp):
             except OSError:
                 continue
             if socket.inet_ntoa(data[20:24])==ip:
-                return ip,name
+                mask = fcntl.ioctl(s, 0x891b, struct.pack("256s", name.encode()))
+                return ip, name, socket.inet_ntoa(mask[20:24])
     raise RuntimeError('Kein LAN-Interface zum ESP gefunden')
 
 
@@ -103,11 +160,7 @@ def device_uri(esp, wake_enabled):
 
 def main():
     opts=json.loads(Path('/data/options.json').read_text())
-    esp=ipaddress.IPv4Address(opts['esp_ip'])
-    lan=ipaddress.IPv4Network(opts['lan'])
-    if not esp.is_private or esp.is_loopback or esp.is_link_local or not lan.is_private or lan.prefixlen<8:
-        raise ValueError('Private IPv4-Adresse und privates LAN in CIDR-Schreibweise angeben')
-    ip,iface=route(esp)
+    esp,lan,ip,iface=network_options(opts)
     air=opts['airprint']
     wake_enabled = opts.get('wake_signal', False)
     only_ipp = air and opts.get('nur_ipp_ankuendigen', True)
@@ -115,8 +168,10 @@ def main():
     mode = ('Nur IPP · unverschlüsselter Druck möglich' if only_ipp else
             'IPP und IPPS über CUPS' if air else 'Aus · direkte IPP-Adresse verwenden')
     print('Netzwerkerkennung:', mode)
-    minutes=int(opts.get('verlauf_minuten',0))
-    if not 0<=minutes<=1440: raise ValueError('Ungültige Verlaufsdauer')
+    minutes=int(opts.get('verlauf_minuten',1))
+    if minutes == 0:  # pre-1.0.2
+        minutes = 1
+    if not 1<=minutes<=1440: raise ValueError('Ungültige Verlaufsdauer')
     print(f'CUPS-Verlauf: {minutes} min, Druckdateien nach Abschluss löschen')
     print(f'IPP ipp://{ip}:631/printers/{Q} | LAN {lan} | ESP {esp}:9100')
     for d in ['/run/cups','/run/dbus','/run/avahi-daemon']:

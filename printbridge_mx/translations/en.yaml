@@ -1,10 +1,10 @@
 configuration:
   esp_ip:
     name: ESP32 IP address
-    description: Reserved IPv4 address of the USB bridge. Print data uses TCP port 9100.
+    description: Use auto to discover one PrintBridge MX via mDNS at startup, or enter a fixed IPv4 address.
   lan:
     name: Allowed print network
-    description: Private IPv4 network in CIDR notation, e.g. 192.168.1.0/24. Clients can print without signing in.
+    description: Use auto for the subnet of the HA interface leading to the ESP32, or enter a private IPv4 CIDR. Clients in this network can print without signing in.
   airprint:
     name: Printer discovery (mDNS and AirPrint)
     description: Advertise the queue on the local network. Direct IPP access remains available when disabled.
@@ -16,7 +16,7 @@ configuration:
     description: Notify the ESP32 via UDP 9101 and wait up to 30 seconds for the print port. The Fingerbot automation handles button presses when USB is disconnected.
   verlauf_minuten:
     name: Job history (minutes)
-    description: Set to 0 to disable. Retain up to 30 jobs for up to 1440 minutes. Metadata can include names and document titles.
+    description: 1 to 1440 minutes. Default is 1 minute for final job status checks. Up to 30 jobs including names and titles. Documents are deleted after completion.
   proxy_host:
     name: Internal reverse proxy hostname
     description: Optional hostname for the CUPS website, e.g. cups.home. Omit scheme, port and path. Does not change discovery.

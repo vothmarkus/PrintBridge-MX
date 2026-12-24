@@ -10,18 +10,27 @@
 
 | Einstellung | Schlüssel | Funktion |
 | --- | --- | --- |
-| IP-Adresse des ESP32 | `esp_ip` | Feste IPv4-Adresse der USB-Brücke. Druckdaten gehen an TCP-Port 9100. |
-| Zugelassenes Drucknetz | `lan` | Privates IPv4-Netz in CIDR-Schreibweise, z. B. 192.168.1.0/24. Geräte in diesem Netz können ohne Anmeldung drucken. |
+| IP-Adresse des ESP32 | `esp_ip` | auto sucht beim Start per mDNS nach genau einer PrintBridge MX. Alternativ eine feste IPv4-Adresse eintragen. |
+| Zugelassenes Drucknetz | `lan` | auto nutzt das lokale IPv4-Netz der HA-Schnittstelle zum ESP32. Alternativ CIDR angeben, z. B. 192.168.1.0/24. Geräte in diesem Netz können ohne Anmeldung drucken. |
 | Automatische Druckersuche (mDNS und AirPrint) | `airprint` | Macht die Warteschlange im lokalen Netz sichtbar. Bei ausgeschalteter Suche bleibt die direkte IPP-Adresse verfügbar. |
 | Nur IPP ankündigen (Android-Kompatibilität) | `nur_ipp_ankuendigen` | Die Suche zeigt nur IPP an. Druckdaten können unverschlüsselt übertragen werden. Nur im vertrauenswürdigen LAN verwenden. Ausschalten, um auch IPPS anzukündigen. TLS bleibt am Server verfügbar. |
 | Auftragssignal für den Fingerbot | `wake_signal` | Meldet laufende Aufträge über UDP 9101 und wartet bis zu 30 Sekunden auf den Druckport. Zum Tastendruck bei getrenntem USB ist die Fingerbot-Automation erforderlich. |
-| Auftragsverlauf (Minuten) | `verlauf_minuten` | 0 deaktiviert den Verlauf. Bis zu 1440 Minuten und 30 Aufträge. Metadaten können Namen und Dokumenttitel enthalten. |
+| Auftragsverlauf (Minuten) | `verlauf_minuten` | 1 bis 1440 Minuten, standardmäßig 1 Minute für die Statusabfrage nach dem Druck. Bis zu 30 Aufträge mit Namen und Dokumenttiteln. Druckdateien werden nach Abschluss gelöscht. |
 | Hostname des internen Reverse Proxys | `proxy_host` | Optional für die CUPS-Webseite, z. B. cups.home. Ohne Protokoll, Port oder Pfad. Ändert die Druckersuche nicht. |
 | IPP-Diagnose und Zugriffsprotokoll | `ipp_diagnose` | Prüft Druckereigenschaften und Netzwerkerkennung beim Start. Protokolliert lokale IP-Adressen. Nach der Fehlersuche ausschalten. |
 
-Bei neuen Installationen sind die Druckersuche und **Nur IPP ankündigen** aktiv. Gespeicherte Werte beim Update prüfen. Ohne Druckersuche hat die zweite Option keine Wirkung. Die IP-Adressen sind Beispiele. Für den Reverse Proxy den Host-Header an CUPS weiterreichen. Die App löscht Druckdateien nach Abschluss unabhängig von der Dauer des Verlaufs.
+Bei neuen Installationen sind die Druckersuche und **Nur IPP ankündigen** aktiv. Gespeicherte Werte beim Update prüfen. Ohne Druckersuche hat die zweite Option keine Wirkung. Für den Reverse Proxy den Host-Header an CUPS weiterreichen. Die App löscht Druckdateien nach Abschluss unabhängig von der Dauer des Verlaufs.
 
 Nach Änderungen speichern und App neu starten. TCP 631 muss auf dem Host frei sein. Die App verwendet Host-Netzwerk für mDNS. Der Supervisor wählt den Port des Bedienfelds dynamisch. Nur das freigegebene LAN darf drucken. Der ESP muss die LAN-IP des HA-Hosts als Quelle zulassen.
+
+## Automatische Einrichtung ab 1.0.2
+
+Bei Neuinstallationen steht in beiden Adressfeldern `auto`. Die ermittelten Werte stehen im Startprotokoll. Feste Werte bleiben erhalten, beide Optionen lassen sich unabhängig setzen.
+
+- Die App sucht beim Start sechs Sekunden nach dem ESPHome-Dienst `_esphomelib._tcp.local.` mit `project_name=printbridge.mx` (Firmware 1.0.0). Der ESP muss online sein, der Samsung darf aus sein. Die Suche läuft unabhängig von AirPrint. Bei keinem oder mehreren Zielen die ESP-IP eintragen oder die App nach dem ESP starten.
+- Für das Drucknetz verwendet die App die Netzmaske der lokalen Schnittstelle zum ESP. Bei getrennten VLANs die ESP-IP und das gewünschte Drucknetz ausdrücklich angeben. Bei einem großen LAN ggf. ein kleineres Netz freigeben.
+- Nur im vertrauenswürdigen LAN nutzen. mDNS authentifiziert das Ziel nicht. Bei Netzänderungen die App neu starten. DHCP-Reservierungen bleiben sinnvoll. In ESPHome weiterhin `cups_host` auf die feste LAN-IP von Home Assistant setzen.
+- Vor dem Update einen alten Verlauf von 0 auf 1 setzen, falls der Supervisor die Optionen sonst ablehnt. Eine Minute ermöglicht die abschließende IPP-Abfrage.
 
 ## Drucken
 

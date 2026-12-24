@@ -47,12 +47,10 @@ class Page(BaseHTTPRequestHandler):
         ids=[line.split()[0] for line in jobs.splitlines() if line.strip()] if ok else []
         active=', '.join(ids) if ids else ('Keine offenen Aufträge' if ok else 'Abfrage fehlgeschlagen: '+jobs)
         state=queue_status(s.queue)
-        history='Ausgeschaltet. In der App „Auftragsverlauf (Minuten)“ einstellen.'
-        if s.minutes:
-            valid,rows=command('lpstat','-W','completed','-o',s.queue)
-            numbers=[row.split()[0][len(s.queue)+1:] for row in rows.splitlines() if row.startswith(s.queue+'-')]
-            numbers=sorted([int(n) for n in numbers if n.isdecimal()],reverse=True)
-            history=(f'{s.minutes} Min. · '+(', '.join('#'+str(n) for n in numbers) or 'Keine beendeten Aufträge')) if valid else 'Verlauf nicht abrufbar'
+        valid,rows=command('lpstat','-W','completed','-o',s.queue)
+        numbers=[row.split()[0][len(s.queue)+1:] for row in rows.splitlines() if row.startswith(s.queue+'-')]
+        numbers=sorted([int(n) for n in numbers if n.isdecimal()],reverse=True)
+        history=(f'{s.minutes} Min. · '+(', '.join('#'+str(n) for n in numbers) or 'Keine beendeten Aufträge')) if valid else 'Verlauf nicht abrufbar'
         diag = ''
         if discovery.snapshot:
             diag = ('<section><details><summary>IPP und Netzwerkerkennung beim Start</summary>'

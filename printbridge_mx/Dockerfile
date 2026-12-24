@@ -10,7 +10,7 @@ RUN echo 'a811e06151a852965c5adeb7e8d5c3f7c2f4cdeac3e65db920d146bc250f0936  spli
     cmp /generated/m262x.ppd /src/m262x.ppd
 FROM debian:trixie-slim
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends cups cups-filters cups-client cups-ipp-utils ghostscript libcupsimage2t64 libjbig0 avahi-daemon avahi-utils dbus python3 python3-cups tini && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends cups cups-filters cups-client cups-ipp-utils ghostscript libcupsimage2t64 libjbig0 avahi-daemon avahi-utils dbus python3 python3-cups python3-zeroconf tini && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/optimized/rastertoqpdl /usr/lib/cups/filter/rastertoqpdl
 COPY --from=build /src/ppd/samsung.drv /usr/share/cups/drv/splix-samsung.drv
 COPY mxwake.py /usr/lib/cups/backend/mxwake
