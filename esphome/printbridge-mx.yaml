@@ -5,6 +5,9 @@ esphome:
   name: printbridge-mx-usb
   friendly_name: PrintBridge MX USB
   min_version: 2026.12.0
+  project:
+    name: printbridge.mx
+    version: "1.0.0"
   compile_process_limit: 2
 esp32:
   board: esp32-s3-devkitc-1
@@ -37,45 +40,59 @@ usb_host:
 button:
   - platform: restart
     name: Neustart
+    entity_category: diagnostic
 sensor:
   - platform: wifi_signal
     name: WLAN Signal
+    entity_category: diagnostic
   - platform: uptime
     name: Laufzeit
+    entity_category: diagnostic
+    disabled_by_default: true
   - platform: template
     name: USB Übertragungen
+    entity_category: diagnostic
     accuracy_decimals: 0
     update_interval: 5s
     lambda: return id(bridge).ok;
   - platform: template
     name: Übertragungsfehler
+    entity_category: diagnostic
     accuracy_decimals: 0
     update_interval: 5s
     lambda: return id(bridge).errors;
   - platform: template
     name: Letzte Datenmenge
+    entity_category: diagnostic
+    disabled_by_default: true
     unit_of_measurement: B
     accuracy_decimals: 0
     update_interval: 5s
     lambda: return id(bridge).bytes_last;
   - platform: template
     name: Letzte Dauer
+    entity_category: diagnostic
+    disabled_by_default: true
     unit_of_measurement: s
     accuracy_decimals: 1
     update_interval: 5s
     lambda: return id(bridge).duration / 1000.0f;
   - platform: template
     name: Abgewiesene Verbindungen
+    entity_category: diagnostic
+    disabled_by_default: true
     accuracy_decimals: 0
     update_interval: 10s
     lambda: return id(bridge).denied;
 binary_sensor:
   - platform: template
     name: Einschaltanforderung
+    entity_category: diagnostic
     icon: mdi:printer-alert
     lambda: return id(bridge).wake_requested();
   - platform: template
     name: USB verbunden
+    entity_category: diagnostic
     device_class: connectivity
     lambda: return id(bridge).attached;
   - platform: template
@@ -83,22 +100,30 @@ binary_sensor:
     lambda: return id(bridge).printing();
   - platform: template
     name: Papier leer
+    id: paper_empty
     device_class: problem
     lambda: |-
-      if (id(bridge).status() < 0) return {};
-      return (id(bridge).status() & 32) != 0;
+      const int status = id(bridge).status();
+      if (status < 0) {
+        if (id(paper_empty).has_state()) id(paper_empty).invalidate_state();
+        return {};
+      }
+      return (status & 0x20) != 0;
 text_sensor:
   - platform: template
     name: Druckerstatus
-    update_interval: 2s
-    lambda: return std::string(id(bridge).state_text());
+    id: printer_status
+    update_interval: never
   - platform: template
     name: Letzte Übertragung
+    entity_category: diagnostic
     update_interval: 3s
     lambda: return std::string(id(bridge).result);
   - platform: wifi_info
     ip_address:
       name: IP Adresse
+      entity_category: diagnostic
+      disabled_by_default: true
 improv_serial:
 external_components:
   - source:
@@ -141,13 +166,13 @@ interval:
     then:
       - lambda: |-
           const int level = (int) id(led_level).state;
-          const auto &p = *id(bridge);
-          const int status = p.status();
-          int color = 0x401000;
-          if (!p.attached) color = p.wake_requested() ? 0xFF6000 : 0x400080;
-          else if (p.fault() || (status >= 0 && ((status & 32) || !(status & 8)))) color = 0xFF0000;
-          else if (p.printing()) color = 0x0080FF;
-          else if (status >= 0 && (status & 16)) color = 0x00FF00;
+          const auto display = id(bridge).display();
+          static const char *last_text = nullptr;
+          if (last_text != display.text) {
+            id(printer_status).publish_state(display.text);
+            last_text = display.text;
+          }
+          const int color = display.color;
           static int last = -1;
           int key = color | (level << 24);
           if (last == key) return;

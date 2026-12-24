@@ -1,4 +1,4 @@
-# ESPHome 0.3.0 · USB-Brücke
+# ESPHome 1.0.0 · USB-Brücke
 
 Ausgelegt für ESPHome 2026.12.2 mit ESP-IDF, ESP32-S3-DevKitC-1 mit 16 MB Flash und 8 MB Octal PSRAM. Der Drucker muss am nativen USB-Host stecken, die USB-UART-Buchse dient zum Flashen und zur Versorgung. Die Firmware beansprucht Interface 0, Alternate 0, Bulk OUT 0x02 mit 64 Byte. Keine UART-Druckerverbindung.
 
@@ -18,9 +18,19 @@ Im Gerätebereich **Konfiguration** regelt **Status-LED Helligkeit** die RGB-LED
 | --- | --- |
 | Grün | Bereit |
 | Blau | USB-Datenübertragung |
-| Rot | Papier leer oder Fehler |
+| Rot | Papier leer, Druckerfehler, USB-Fehler oder Druckport nicht verfügbar |
 | Violett | USB getrennt |
 | Orange | Einschaltanforderung |
 | Gedimmtes Gelb | Offline oder noch kein gültiger Status |
 
-Der USB-Klassenstatus wird im Leerlauf alle fünf Sekunden abgefragt. Bei getrennter Verbindung zählt der Textstatus, der Papiersensor kann den letzten Messwert behalten. Ein UDP-Hinweis geht ausschließlich vom konfigurierten CUPS-Host ein. Der ESP verwirft Einzelmeldungen und setzt die Anforderung bei verbundenem USB, einer Endmeldung oder nach elf Sekunden ohne Folgemeldung zurück.
+Der USB-Klassenstatus wird im Leerlauf alle fünf Sekunden abgefragt. Nach einer Übertragung folgt die Abfrage im nächsten freien Durchlauf. Bei getrennter Verbindung, Übertragungsfehler oder ungültiger Antwort wird **Papier leer** unbekannt. „USB getrennt“ kann auch ein loses Kabel bedeuten. „Bereit“ entspricht dem USB-Portstatus mit gesetzten Bits für ausgewählt und fehlerfrei, ohne Papiermangel.
+
+**Druckerstatus** und LED werden alle 250 ms gemeinsam ausgewertet. Kurze Aufträge können zwischen zwei Anzeigen liegen. **Übertragung aktiv** zeigt den laufenden Datenstrom. Währenddessen gilt der letzte USB-Messwert. Papiermangel und Fehler haben Vorrang.
+
+## Diagnose in Home Assistant
+
+- **USB verbunden** und **Einschaltanforderung** bleiben für die Automation aktiviert. **WLAN Signal**, **USB Übertragungen**, **Übertragungsfehler** und **Letzte Übertragung** helfen bei der Fehlersuche. Die Zähler starten nach einem Neustart bei null.
+- **IP Adresse**, **Laufzeit**, **Letzte Datenmenge**, **Letzte Dauer** und **Abgewiesene Verbindungen** sind bei neuen Geräten standardmäßig deaktiviert. Bei Bedarf unter Gerät → Entitäten einschalten. Bestehende Einstellungen der Entitätsregistrierung können abweichen.
+- Die Datenmenge zählt empfangene TCP-Bytes einschließlich eines möglichen Teilauftrags. „USB übertragen“ setzt erfolgreiche USB-Rückmeldungen voraus. Nach einem Teilabbruch sperrt die Brücke weitere Aufträge bis zum Neuverbinden. Den Auftrag am Drucker kontrollieren.
+
+ Ein UDP-Hinweis geht ausschließlich vom konfigurierten CUPS-Host ein. Der ESP verwirft Einzelmeldungen und setzt die Anforderung bei verbundenem USB, einer Endmeldung oder nach elf Sekunden ohne Folgemeldung zurück.

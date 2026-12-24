@@ -15,6 +15,19 @@ int dial(){
 }
 int main(){
   Test t; t.set_allowed_ip("192.0.2.1");t.on_connected();t.loop();assert(t.status()==24);
+  auto expect = [&](const char *text, uint32_t color) {
+    auto state = t.display();
+    assert(std::string(state.text) == text && state.color == color);
+  };
+  expect("Bereit", 0x00FF00);
+  t.port_status=0x38; now_ms+=5000; t.loop(); expect("Papier leer", 0xFF0000);
+  t.on_disconnected(); assert(t.status()==-1); expect("USB getrennt", 0x400080);
+  t.poll_failed=true; t.on_connected(); t.loop();
+  expect("USB verbunden, Status unbekannt", 0x401000);
+  t.poll_failed=false;
+  t.port_status=0x10; now_ms+=5000; t.loop(); expect("Druckerfehler", 0xFF0000);
+  t.port_status=0x08; now_ms+=5000; t.loop(); expect("Offline", 0x401000);
+  t.port_status=0x18; now_ms+=5000; t.loop();
   int fd=dial(); assert(fd>=0);t.loop();assert(t.denied==1);close(fd);
   t.set_allowed_ip("127.0.0.1");
   std::vector<uint8_t> in(42988); for(unsigned i=0;i<in.size();++i) in[i]=(i*37)%256;
@@ -22,8 +35,16 @@ int main(){
     unsigned before=t.ok;t.sent.clear();t.zlp=0;
     fd=dial();assert(fd>=0);t.loop();
     for(unsigned k=0;k<n;){int len=std::min(n-k,137U);assert(send(fd,in.data()+k,len,0)==len);k+=len;t.loop();}
+    if(n==1) {
+      expect("Datenübertragung", 0x0080FF);
+      t.port_status=0x38;
+    }
     shutdown(fd,SHUT_WR);
     for(int i=0;i<1000;i++)t.loop();
+    if(n==1) {
+      expect("Papier leer", 0xFF0000);
+      t.port_status=0x18; now_ms+=5000; t.loop();
+    }
     assert(t.ok==before+!!n); assert(t.sent==std::vector<uint8_t>(in.begin(),in.begin()+n));
     assert(t.zlp==(n>0 && n%64==0));close(fd);
     std::cout<<n<<" bytes OK\n";
@@ -31,6 +52,7 @@ int main(){
   t.fail=true; fd=dial();assert(fd>=0);send(fd,in.data(),1024,0);shutdown(fd,SHUT_WR);
   for(int i=0;i<100;i++)t.loop();
   assert(t.errors==1 && dial()<0);close(fd);
+  assert(t.status()==-1); expect("USB-Fehler, Drucker neu verbinden", 0xFF0000);
   t.on_disconnected();t.fail=false;t.on_connected();t.loop();
   fd=dial();assert(fd>=0);send(fd,in.data(),50,0);t.loop();assert(t.printing());now_ms+=91000;t.loop();assert(t.errors==2);close(fd);
   t.on_disconnected();assert(t.status()==-1 && dial()<0);
@@ -48,9 +70,14 @@ int main(){
   t.set_allowed_ip("127.0.0.1");
   notice("MX1:1");notice("MX1:1");assert(!t.wake_requested());
   notice("MX1:1");assert(t.wake_requested());
+  expect("Einschalten angefordert", 0xFF6000);
   notice("MX1:0");assert(!t.wake_requested());
   for(int i=0;i<3;i++)notice("MX1:1");
   assert(t.wake_requested());now_ms+=12000;t.loop();assert(!t.wake_requested());
+  claim_result=1; t.on_connected();
+  for(int i=0;i<4;i++)notice("MX1:1");
+  assert(!t.wake_requested()); expect("USB-Schnittstelle belegt", 0xFF0000);
+  t.on_disconnected(); claim_result=0;
   t.on_connected();
   for(int i=0;i<4;i++)notice("MX1:1");
   assert(!t.wake_requested());close(udp);t.on_disconnected();

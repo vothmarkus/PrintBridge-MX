@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.0.0
+
+- Deutsche und englische Optionsnamen mit Hilfetexten. Bestehende Schlüssel bleiben erhalten.
+- Neue Installationen kündigen standardmäßig nur IPP an. Druckdaten können unverschlüsselt übertragen werden. Die Option betrifft die Netzwerkerkennung. TLS bleibt verfügbar.
+- Das Bedienfeld zeigt CUPS-Zustand, Auftragsannahme, Auftragssignal und gewählte Druckersuche getrennt an. Der USB-Status steht am ESPHome-Gerät.
+- ESPHome 1.0.0 bündelt Diagnosewerte, synchronisiert LED und Text und verwirft veraltete Papiermeldungen. Bei belegter USB-Schnittstelle bleibt die Einschaltanforderung aus.
+- ESPHome separat aktualisieren. YAML und Komponentenordner gemeinsam übernehmen. Einstellungen und Schlüssel sichern.
+
 ## 1.0.0-beta.9
 
 - CUPS behält seine Warteschlangenkonfiguration und eigenen TLS-Schlüssel bei Containerwechseln im privaten App-Verzeichnis. Beim Wechsel von Beta 8 kann sich die Druckerkennung einmal ändern. Druckdateien bleiben außerhalb dieses Verzeichnisses.

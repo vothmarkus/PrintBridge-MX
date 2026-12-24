@@ -15,7 +15,10 @@ static void drop_fd(int &fd) {
 void Bridge::set_allowed_ip(const std::string &ip) { allowed_ = inet_addr(ip.c_str()); }
 
 void Bridge::on_connected() {
+  pending_ = wake_ = false;
+  claim_failed_ = false;
   if (usb_host_interface_claim(handle_, device_handle_, 0, 0) != ESP_OK) {
+    claim_failed_ = true;
     ESP_LOGE(TAG, "USB interface 0 unavailable");
     return;
   }
@@ -34,18 +37,23 @@ void Bridge::on_disconnected() {
     usb_host_endpoint_flush(device_handle_, OUT_EP);
     usb_host_interface_release(handle_, device_handle_, 0);
   }
-  attached = false;
+  attached = claim_failed_ = false;
+  status_ = -1;
   usb_host::USBClient::on_disconnected();
 }
-const char *Bridge::state_text() const {
-  if (!attached) return "USB getrennt";
-  if (fault_) return "USB-Fehler, Drucker neu verbinden";
-  if (printing()) return "Datenübertragung";
-  int s = status();
-  if (s < 0) return "USB verbunden, Status unbekannt";
-  if (s & 32) return "Papier leer";
-  if (!(s & 8)) return "Druckerfehler";
-  return (s & 16) ? "Bereit" : "Offline";
+Bridge::Display Bridge::display() const {
+  if (claim_failed_) return {"USB-Schnittstelle belegt", 0xFF0000};
+  if (wake_requested()) return {"Einschalten angefordert", 0xFF6000};
+  if (!attached) return {"USB getrennt", 0x400080};
+  if (fault_) return {"USB-Fehler, Drucker neu verbinden", 0xFF0000};
+  if (server_ < 0) return {"Druckport nicht verfügbar", 0xFF0000};
+  const int s = status();
+  if (s >= 0 && (s & 0x20)) return {"Papier leer", 0xFF0000};
+  if (s >= 0 && !(s & 0x08)) return {"Druckerfehler", 0xFF0000};
+  if (printing()) return {"Datenübertragung", 0x0080FF};
+  if (s < 0) return {"USB verbunden, Status unbekannt", 0x401000};
+  if (!(s & 0x10)) return {"Offline", 0x401000};
+  return {"Bereit", 0x00FF00};
 }
 void Bridge::poll_status_() {
   last_poll_ = millis();
@@ -75,6 +83,7 @@ bool Bridge::listen_() {
 }
 void Bridge::finish_(const char *error) {
   if (received_) {
+    last_poll_ = millis() - 5000;  // Refresh GET_PORT_STATUS at the next idle loop.
     duration = millis() - started_;
     bytes_last = received_;
     result = error ? error : "USB übertragen";
@@ -84,6 +93,7 @@ void Bridge::finish_(const char *error) {
     if (error) {
       // A partial SPL stream must not be joined to another document.
       fault_ = true;
+      status_ = -1;
       drop_fd(server_);
       struct linger rst{1, 0};
       ::setsockopt(client_, SOL_SOCKET, SO_LINGER, &rst, sizeof(rst));
@@ -130,7 +140,7 @@ void Bridge::watch_queue_() {
     last_notice_ = now;
     if (now - first_notice_ >= 4000 && !attached) wake_ = true;
   }
-  if (attached) pending_ = wake_ = false;
+  if (attached || claim_failed_) pending_ = wake_ = false;
 }
 void Bridge::loop() {
   process_usb_events_();

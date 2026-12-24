@@ -1,6 +1,6 @@
 ![PrintBridge MX](printbridge_mx/logo.png)
 
-# PrintBridge MX
+# PrintBridge MX 1.0.0
 
 Ein USB-Laserdrucker als Netzwerkdrucker für Windows, Android und iOS. Getestetes Gerät ist ein Samsung M262x/282x (USB 04e8:331e) mit einem ESP32-S3. Der Rechner oder das Handy übergibt den Auftrag per IPP an CUPS. Auf dem Home-Assistant-Host erzeugt SpliX die Druckdaten. Der ESP überträgt sie über USB und meldet den Druckerstatus.
 
@@ -17,6 +17,13 @@ Ein USB-Laserdrucker als Netzwerkdrucker für Windows, Android und iOS. Getestet
 3. **PrintBridge MX** installieren. ESP-Adresse und freigegebenes LAN vor dem Start anpassen. Testseite aus dem Bedienfeld drucken.
 4. Zum Drucken ausschließlich die IPP-Adresse aus dem Bedienfeld benutzen. Der ESP selbst bietet kein IPP an.
 5. Optional [Blueprint importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fvothmarkus%2FPrintBridge-MX%2Fblob%2Fmain%2Fblueprints%2Ffingerbot.yaml) und wie in der [App-Anleitung](printbridge_mx/DOCS.md) konfigurieren.
+
+## Update von der Beta
+
+1. Warteschlange leeren lassen und App-Optionen sichern. Im HA-Store aktualisieren. Die technischen Schlüssel und der Blueprint bleiben gleich.
+2. Unter **Konfiguration** die Druckersuche und **Nur IPP ankündigen** prüfen. Beide sind bei Neuinstallationen aktiv. Das reduziert Probleme bei der Android-Erkennung, erlaubt aber unverschlüsselten Druck. Bei vertraulichen Dokumenten den Transport gesondert absichern.
+3. ESPHome separat aktualisieren. [YAML und Komponente](esphome/) zusammen übernehmen und lokale Werte für `cups_host`, LED-Pin und Schlüssel beibehalten. Das App-Update flasht den ESP32 nicht.
+4. Eine Testseite senden. Im Bedienfeld die CUPS-Warteschlange und in Home Assistant am ESPHome-Gerät **Druckerstatus** und **Letzte Übertragung** kontrollieren.
 
 ## Grenzen
 

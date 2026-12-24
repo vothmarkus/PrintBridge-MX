@@ -104,9 +104,11 @@ def main():
         raise ValueError('Private IPv4-Adresse und privates LAN in CIDR-Schreibweise angeben')
     ip,iface=route(esp)
     air=opts['airprint']
-    only_ipp = air and opts.get('nur_ipp_ankuendigen', False)
+    only_ipp = air and opts.get('nur_ipp_ankuendigen', True)
     discovery.clear_service()
-    print('Netzwerkerkennung:', 'nur IPP (Test)' if only_ipp else 'CUPS automatisch' if air else 'aus')
+    mode = ('Nur IPP · unverschlüsselter Druck möglich' if only_ipp else
+            'IPP und IPPS über CUPS' if air else 'Aus · direkte IPP-Adresse verwenden')
+    print('Netzwerkerkennung:', mode)
     minutes=int(opts.get('verlauf_minuten',0))
     if not 0<=minutes<=1440: raise ValueError('Ungültige Verlaufsdauer')
     print(f'CUPS-Verlauf: {minutes} min, Druckdateien nach Abschluss löschen')
@@ -168,7 +170,7 @@ publish-workstation=no
             wake.launch(Q, str(esp), ip)
         import panel
         try:
-            panel.launch(Q,str(esp),ip,minutes)
+            panel.launch(Q, str(esp), ip, minutes, mode)
         except OSError as exc:
             print("Bedienfeld nicht erreichbar, CUPS bleibt aktiv:",exc)
         print('Warteschlange eingerichtet. Ein erfolgreicher Druck muss am Gerät bestätigt werden.')

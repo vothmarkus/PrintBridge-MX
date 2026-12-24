@@ -16,6 +16,27 @@ def command(*args):
     except (OSError,sp.TimeoutExpired) as e:
         return False,str(e)
 
+def queue_status(queue):
+    try:
+        import cups
+        client = cups.Connection(host="/run/cups/cups.sock")
+        attrs = client.getPrinterAttributes(name=queue, requested_attributes=[
+            "printer-state", "printer-is-accepting-jobs", "printer-state-message"])
+    except (ImportError, RuntimeError, OSError):
+        return command("lpstat", "-p", queue)[1]
+    except cups.IPPError:
+        return "CUPS-Status nicht abrufbar"
+    return format_status(attrs)
+
+
+def format_status(attrs):
+    state = {3: "Leerlauf", 4: "In Bearbeitung", 5: "Angehalten"}.get(
+        attrs.get("printer-state"), "Status unbekannt")
+    accepting = {True: "nimmt Aufträge an", False: "nimmt keine Aufträge an"}.get(
+        attrs.get("printer-is-accepting-jobs"), "Auftragsannahme unbekannt")
+    return " · ".join(filter(None, (state, accepting, attrs.get("printer-state-message"))))
+
+
 class Page(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def do_GET(self):
@@ -25,8 +46,8 @@ class Page(BaseHTTPRequestHandler):
         ok,jobs=command('lpstat','-W','not-completed','-o',s.queue)
         ids=[line.split()[0] for line in jobs.splitlines() if line.strip()] if ok else []
         active=', '.join(ids) if ids else ('Keine offenen Aufträge' if ok else 'Abfrage fehlgeschlagen: '+jobs)
-        state=command('lpstat','-p',s.queue)[1]
-        history='Ausgeschaltet. In der App-Konfiguration verlauf_minuten setzen.'
+        state=queue_status(s.queue)
+        history='Ausgeschaltet. In der App „Auftragsverlauf (Minuten)“ einstellen.'
         if s.minutes:
             valid,rows=command('lpstat','-W','completed','-o',s.queue)
             numbers=[row.split()[0][len(s.queue)+1:] for row in rows.splitlines() if row.startswith(s.queue+'-')]
@@ -47,11 +68,11 @@ pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}}summary{{cursor
 @media(prefers-color-scheme:dark){{body{{background:#11191e;color:#eef6fa}}section{{background:#203039}}a{{color:#80ede3}}}}
 </style>
 <main><h1>Samsung M262x / 282x</h1><small>PrintBridge MX · ESP32 {s.esp}:9100</small>
-<section><strong>Warteschlange</strong><p>{html.escape(active)}</p><small>{html.escape(state)}</small></section>
-<section><strong>Fingerbot-Signal</strong><p>{html.escape(wake.status)}</p><small>Nur bei getrennter USB-Verbindung fordert der ESP einen Tastendruck an.</small></section>
+<section><strong>CUPS-Warteschlange</strong><p>{html.escape(active)}</p><small>{html.escape(state)}</small><p>Den USB- und Papierstatus findest du beim ESPHome-Gerät unter „Druckerstatus“.</p></section>
+<section><strong>Auftragssignal an den ESP32</strong><p>{html.escape(wake.status)}</p><small>Nur bei getrennter USB-Verbindung fordert der ESP einen Tastendruck an.</small></section>
 <section><strong>Beendete CUPS-Aufträge</strong><p>{html.escape(history)}</p><small>Auch abgebrochene Aufträge können hier erscheinen.</small></section>
 <form method="post" action="./"><input type="hidden" name="token" value="{s.token}"><button>Testseite drucken</button> <a href="./">Aktualisieren</a></form>
-<p role="status">{html.escape(s.message)}</p><small>Eine A4-Seite mit Graustufen · 600 dpi</small><section><strong>IPP-Adresse</strong><p>ipp://{s.ip}:631/printers/{s.queue}</p></section>{diag}</main></html>""".encode()
+<p role="status">{html.escape(s.message)}</p><small>Eine A4-Seite mit Graustufen · 600 dpi</small><section><strong>IPP-Adresse</strong><p>ipp://{s.ip}:631/printers/{s.queue}</p><strong>Eingestellte Druckersuche</strong><p>{html.escape(s.mode)}</p></section>{diag}</main></html>""".encode()
         self.send_response(200)
         self.send_header('Content-Type','text/html; charset=utf-8')
         self.send_header('Cache-Control','no-store')
@@ -73,10 +94,11 @@ pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}}summary{{cursor
         self.send_header('Location','./')
         self.end_headers()
 
-def start(queue,esp,ip,minutes,port):
+def start(queue, esp, ip, minutes, port, mode):
     s=Panel(('0.0.0.0',port),Page)
     s.queue,s.esp,s.ip=queue,esp,ip
     s.minutes=minutes
+    s.mode=mode
     s.last=float('-inf')
     s.message=''
     s.token=secrets.token_urlsafe(32)
@@ -118,12 +140,12 @@ def get_port():
             conn.close()
     raise RuntimeError("Supervisor-Zugang fehlt")
 
-def launch(queue,esp,ip,minutes):
+def launch(queue, esp, ip, minutes, mode):
     def worker():
         delay=3
         while True:
             try:
-                start(queue,esp,ip,minutes,get_port())
+                start(queue, esp, ip, minutes, get_port(), mode)
                 return
             except Exception as e:
                 reason=str(e) if isinstance(e,RuntimeError) else type(e).__name__

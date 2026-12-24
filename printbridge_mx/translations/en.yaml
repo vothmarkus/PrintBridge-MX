@@ -1,0 +1,25 @@
+configuration:
+  esp_ip:
+    name: ESP32 IP address
+    description: Reserved IPv4 address of the USB bridge. Print data uses TCP port 9100.
+  lan:
+    name: Allowed print network
+    description: Private IPv4 network in CIDR notation, e.g. 192.168.1.0/24. Clients can print without signing in.
+  airprint:
+    name: Printer discovery (mDNS and AirPrint)
+    description: Advertise the queue on the local network. Direct IPP access remains available when disabled.
+  nur_ipp_ankuendigen:
+    name: Advertise IPP only (Android compatibility)
+    description: Clients may print without encryption. Use only on a trusted LAN. Disable to also advertise IPPS. Server TLS remains available.
+  wake_signal:
+    name: Send job signal for Fingerbot
+    description: Notify the ESP32 of processing jobs via UDP 9101. The Fingerbot automation handles button presses when USB is disconnected.
+  verlauf_minuten:
+    name: Job history (minutes)
+    description: Set to 0 to disable. Retain up to 30 jobs for up to 1440 minutes. Metadata can include names and document titles.
+  proxy_host:
+    name: Internal reverse proxy hostname
+    description: Optional hostname for the CUPS website, e.g. cups.home. Omit scheme, port and path. Does not change discovery.
+  ipp_diagnose:
+    name: IPP diagnostics and access log
+    description: Check capabilities and discovery at startup. Logs local IP addresses. Disable after troubleshooting.

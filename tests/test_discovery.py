@@ -8,6 +8,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import discovery
+import panel
 import run
 
 
@@ -27,6 +28,14 @@ BASE = 'Listen localhost:631\nBrowsing Yes\n<Location />\n  Order allow,deny\n</
 
 
 class TestDiscovery(unittest.TestCase):
+    def test_queue_status(self):
+        self.assertEqual(panel.format_status(ATTRS), "Status unbekannt · nimmt Aufträge an")
+        for code, text in [(3, "Leerlauf"), (4, "In Bearbeitung"), (5, "Angehalten")]:
+            report = panel.format_status({"printer-state": code, "printer-is-accepting-jobs": False,
+                                          "printer-state-message": "Test"})
+            self.assertEqual(report, text + " · nimmt keine Aufträge an · Test")
+        self.assertIn("Auftragsannahme unbekannt", panel.format_status({}))
+
     def test_public_paths(self):
         for path in ['/icons/' + run.Q + '.png', '/printers/' + run.Q, '/ipp/print',
                      '/eSCL/ScannerCapabilities', '/favicon.ico']:

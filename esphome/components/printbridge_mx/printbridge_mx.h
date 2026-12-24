@@ -9,12 +9,14 @@ class Bridge : public usb_host::USBClient {
   using usb_host::USBClient::USBClient;
   void loop() override;
   void set_allowed_ip(const std::string &ip);
-  bool wake_requested() const { return wake_ && !attached; }
+  bool wake_requested() const { return wake_ && !attached && !claim_failed_; }
   bool fault() const { return fault_; }
   bool attached{false};
   bool printing() const { return client_ >= 0 && received_ != 0; }
-  int status() const { return attached ? status_.load() : -1; }
-  const char *state_text() const;
+  int status() const { return attached && !fault_ ? status_.load() : -1; }
+  struct Display { const char *text; uint32_t color; };
+  Display display() const;
+  const char *state_text() const { return display().text; }
   const char *result{"Noch keine Daten"};
   uint32_t ok{}, errors{}, bytes_last{}, duration{}, denied{};
 
@@ -34,7 +36,7 @@ class Bridge : public usb_host::USBClient {
   int server_{-1}, client_{-1};
   std::atomic<int> status_{-1};
   std::atomic<bool> failed_{false};
-  bool eof_{}, terminated_{}, fault_{};
+  bool claim_failed_{}, eof_{}, terminated_{}, fault_{};
   uint8_t block_[1024]{};
   size_t used_{};
 };

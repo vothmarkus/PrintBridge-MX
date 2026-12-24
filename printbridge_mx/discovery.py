@@ -174,7 +174,7 @@ def start(queue, ip, air, only_ipp, diag):
                 if attempt == 2:
                     message = 'Lokale IPP-Abfrage fehlgeschlagen (' + type(exc).__name__ + ')'
                     if only_ipp:
-                        message += ' · keine DNS-SD-Ankündigung im Testmodus'
+                        message += ' · keine DNS-SD-Ankündigung im IPP-Modus'
                     print('[IPP]', message, '· CUPS bleibt aktiv.')
                     if diag:
                         snapshot = message
@@ -186,7 +186,7 @@ def start(queue, ip, air, only_ipp, diag):
             try:
                 publish_ipp(queue, attrs)
             except Exception as exc:
-                warning = ('Ankündigung im Testmodus prüfen (' + type(exc).__name__ +
+                warning = ('Ankündigung im IPP-Modus prüfen (' + type(exc).__name__ +
                            '). Ggf. nur_ipp_ankuendigen wieder deaktivieren.')
                 print('[mDNS]', warning)
 

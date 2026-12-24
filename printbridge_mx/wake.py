@@ -30,7 +30,7 @@ def monitor(queue, esp, source):
                 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                     sock.bind((source, 0))
                     sock.sendto(b"MX1:1" if busy else b"MX1:0", (esp, 9101))
-            status = "Auftrag in Bearbeitung · Signal aktiv" if busy else "Bereit · kein aktiver Auftrag"
+            status = "Auftrag in Bearbeitung · Signal aktiv" if busy else "Kein Auftrag in Bearbeitung"
             if busy != previous:
                 print("Einschaltsignal:", status, flush=True)
             previous = busy
